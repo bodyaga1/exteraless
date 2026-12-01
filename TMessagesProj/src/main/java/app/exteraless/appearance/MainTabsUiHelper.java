@@ -31,8 +31,22 @@ public final class MainTabsUiHelper {
     private MainTabsUiHelper() {
     }
 
+    /** Плавающий dock приоритетнее M3 и iOS-стиля; при скрытой панели не действует. */
+    public static boolean isFloatingDock() {
+        return AppearanceConfig.floatingDock() && !MainTabsLayout.isBottomNavigationHidden();
+    }
+
     public static boolean isMaterial3NavigationBar() {
-        return AppearanceConfig.newNavigationBarStyle() && !MainTabsLayout.isBottomNavigationFloating();
+        return AppearanceConfig.newNavigationBarStyle()
+                && !MainTabsLayout.isBottomNavigationFloating()
+                && !isFloatingDock();
+    }
+
+    /** Ширина вкладки плавающего дока: от иконки (factor 0) до иконки с подписью (factor 1). */
+    public static float getFloatingTabWidth(float labelWidth, float factor) {
+        final float collapsed = AndroidUtilities.dp(60);
+        final float expanded = AndroidUtilities.dp(14) * 2 + AndroidUtilities.dp(24) + AndroidUtilities.dp(6) + labelWidth;
+        return AndroidUtilities.lerp(collapsed, Math.max(collapsed, expanded), factor);
     }
 
     /**
@@ -41,7 +55,7 @@ public final class MainTabsUiHelper {
      * поэтому все размеры считаются через MainTabsHelper. M3 приоритетнее.
      */
     public static boolean isIosNavigationBar() {
-        return AppearanceConfig.iosNavigationBarStyle() && !isMaterial3NavigationBar();
+        return AppearanceConfig.iosNavigationBarStyle() && !isMaterial3NavigationBar() && !isFloatingDock();
     }
 
     /** В iOS-стиле обёртка добавляет к системным инсетам ещё 8dp по бокам — вместе с подложкой выходит 16dp. */
