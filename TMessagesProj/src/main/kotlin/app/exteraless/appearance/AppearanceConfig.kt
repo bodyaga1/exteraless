@@ -408,6 +408,20 @@ object AppearanceConfig {
         return iosNavigationBarStyle.Bool()
     }
 
+    /**
+     * Плавающий dock: у вкладок только иконки, у выбранной раскрывается подпись.
+     * Заменяет стоковую раскладку вкладок, приоритетнее M3 и iOS-стиля.
+     */
+    @JvmField
+    val floatingDock =
+        addConfig("OEAppearanceFloatingDock", ConfigItem.configTypeBool, false)
+
+    @JvmStatic
+    fun floatingDock(): Boolean {
+        ensureLoaded()
+        return floatingDock.Bool()
+    }
+
     @JvmField
     val profileMusicCard =
         addConfig("OEAppearanceProfileMusicCard", ConfigItem.configTypeBool, true)
