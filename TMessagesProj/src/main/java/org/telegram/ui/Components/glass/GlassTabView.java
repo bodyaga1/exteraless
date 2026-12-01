@@ -126,6 +126,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     private void checkVisualWidth() {
+        if (mainTabFloating) {
+            updateFloatingContent();
+            return;
+        }
         if (hasVisualWidth) {
             final float offset = (visualWidth - getMeasuredWidth()) / 2f;
             imageView.setTranslationX(offset);
@@ -139,6 +143,49 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private float gestureSelectedOverride;
     private boolean skipDrawSelector;
     private boolean mainTabMaterial3;
+    private boolean mainTabFloating;
+    private float floatingIconShiftX;
+
+    public boolean isFloatingTab() {
+        return mainTabFloating;
+    }
+
+    /** Плавающий dock: иконка по центру, подпись раскрывается рядом с иконкой только у выбранной вкладки. */
+    private void applyMainTabsFloating() {
+        mainTabFloating = true;
+        textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        textView.setAlpha(0f);
+        if (backupImageView != null) {
+            backupImageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.CENTER));
+        } else {
+            imageView.setLayoutParams(LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+        }
+        updateFloatingContent();
+    }
+
+    private float getSelectedFactor() {
+        return MathUtils.clamp(hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue(), 0f, 1f);
+    }
+
+    /** Ширина вкладки в плавающем доке; labelWidth измерен при тексте 12dp. */
+    public float getFloatingWidth(float labelWidth) {
+        return MainTabsUiHelper.getFloatingTabWidth(labelWidth, getSelectedFactor());
+    }
+
+    private void updateFloatingContent() {
+        final float f = getSelectedFactor();
+        final float gap = dp(6);
+        final float iconSize = dp(24);
+        final float labelWidth = textView.getVisibility() == VISIBLE
+                ? defaultTextPaint.measureText(textView.getText().toString())
+                : 0f;
+        final float offset = hasVisualWidth ? (visualWidth - getMeasuredWidth()) / 2f : 0f;
+        floatingIconShiftX = -f * (gap + labelWidth) / 2f;
+        final android.view.View icon = backupImageView != null ? backupImageView : imageView;
+        icon.setTranslationX(offset + floatingIconShiftX);
+        textView.setTranslationX(offset + f * (iconSize + gap) / 2f);
+        textView.setAlpha(f);
+    }
 
     private void applyMainTabsMaterial3() {
         mainTabMaterial3 = true;
@@ -155,6 +202,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void setGestureSelectedOverride(float gestureSelectedOverride, boolean allow) {
         this.gestureSelectedOverride = gestureSelectedOverride;
         this.hasGestureSelectedOverride = allow && !mainTabMaterial3;
+        if (mainTabFloating) {
+            updateFloatingContent();
+            requestLayout();
+        }
         invalidate();
     }
 
@@ -180,8 +231,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 paintCounterBackground.setColor(MainTabsUiHelper.getMainTabSelectedIndicatorColor(colorSelected, alpha));
                 r = tmpRectF.height() / 2f;
             } else {
-                paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
-                tmpRectF.set(0, 0, viewWidth, getHeight());
+                paintCounterBackground.setColor(Theme.multAlpha(colorSelected, (mainTabFloating ? 0.16f : 0.09f) * alpha));
+                if (mainTabFloating) {
+                    tmpRectF.set(0, dp(5), viewWidth, getHeight() - dp(5));
+                } else {
+                    tmpRectF.set(0, 0, viewWidth, getHeight());
+                }
                 r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
             }
             final float scale = MathUtils.clamp(attachScale, 0, 1);
@@ -206,8 +261,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             canvas.save();
 
             final float gap = dpf2(1.33f);
-            final float cx = viewWidth / 2f + dpf2(11);
-            final float cy = MainTabsUiHelper.getMainTabCounterCenterY(mainTabMaterial3, getHeight());
+            final float cx = viewWidth / 2f + (mainTabFloating ? floatingIconShiftX : 0f) + dpf2(11);
+            final float cy = mainTabFloating
+                    ? getHeight() / 2f - dpf2(8)
+                    : MainTabsUiHelper.getMainTabCounterCenterY(mainTabMaterial3, getHeight());
             final float height = dpf2(16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
             final float rOuter = dpf2(9.333f);
@@ -268,7 +325,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
         checkPlayAnimation(animated);
 
-        textView.setTypeface(!selected || mainTabMaterial3
+        textView.setTypeface(!selected || mainTabMaterial3 || mainTabFloating
                 ? AndroidUtilities.bold()
                 : AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD));
     }
@@ -281,6 +338,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
         if (id == ANIMATOR_ID_IS_SELECTED) {
             applyColors();
+            if (mainTabFloating) {
+                updateFloatingContent();
+                requestLayout();
+            }
         }
         invalidate();
     }
@@ -471,6 +532,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.imageView.setLayoutParams(LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 4, 0, 0));
         if (MainTabsUiHelper.isMaterial3NavigationBar()) {
             tab.applyMainTabsMaterial3();
+        } else if (MainTabsUiHelper.isFloatingDock()) {
+            tab.applyMainTabsFloating();
         }
         tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
@@ -495,6 +558,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.addView(backupImageView, LayoutHelper.createFrame(22, 22, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 5, 0, 0));
         if (MainTabsUiHelper.isMaterial3NavigationBar()) {
             tab.applyMainTabsMaterial3();
+        } else if (MainTabsUiHelper.isFloatingDock()) {
+            tab.applyMainTabsFloating();
         }
         tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
