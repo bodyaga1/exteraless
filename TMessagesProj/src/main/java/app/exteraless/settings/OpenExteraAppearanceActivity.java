@@ -130,6 +130,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int iosNavBarRow;
     private int iosChatHeaderRow;
     private boolean iosExpanded;
+    private int floatingDockRow;
     private int senderMiniAvatarsRow;
     private int titleTextRow;
     private int chatListDividerRow;
@@ -242,6 +243,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         } else {
             iosNavBarRow = iosChatHeaderRow = -1;
         }
+        floatingDockRow = addRow("floatingDock");
         gooeyAvatarRow = addRow("gooeyAvatar");
         customThemesRow = addRow("customThemes");
         appearanceDividerRow = addRow();
@@ -851,6 +853,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             item = AppearanceConfig.gooeyAvatarAnimation;
         } else if (position == customThemesRow) {
             item = AppearanceConfig.customThemes;
+        } else if (position == floatingDockRow) {
+            item = AppearanceConfig.floatingDock;
+            restart = true;
         } else if (position == separateHeadersRow) {
             item = AppearanceConfig.separateHeaders;
         } else if (position == disableAvatarBlurRow) {
@@ -998,6 +1003,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                                 AppearanceConfig.INSTANCE.centerTitle(), true);
                     } else if (position == useSystemFontsRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceUseSystemFonts), NekoConfig.typeface.Bool(), true);
+                    } else if (position == floatingDockRow) {
+                        cell.setTextAndCheck(getString(R.string.OEAppearanceFloatingDock), AppearanceConfig.floatingDock.Bool(), true);
                     } else if (position == gooeyAvatarRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceGooeyAvatar), AppearanceConfig.gooeyAvatarAnimation.Bool(), true);
                     } else if (position == customThemesRow) {
