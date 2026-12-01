@@ -124,8 +124,69 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         }
     }
 
+    /**
+     * Плавающий dock: вкладки-иконки фиксированной ширины, у выбранной (по мере анимации выбора)
+     * ширина растёт до иконки с подписью. Остальная логика (счётчики, жесты, скрытие) — стоковая.
+     */
+    private void measureFloating(int widthMeasureSpec, int heightMeasureSpec) {
+        int width = MeasureSpec.getSize(widthMeasureSpec);
+        final int height = MeasureSpec.getSize(heightMeasureSpec);
+        final int tabHeight = height - getPaddingTop() - getPaddingBottom();
+
+        if (maxWidthPx > 0 && width > maxWidthPx) {
+            width = maxWidthPx;
+        }
+        final int maxTotalWidthForTabs = width - getPaddingLeft() - getPaddingRight();
+
+        measureTabTexts(12f);
+        applyPassTextSize(0);
+
+        float total = 0;
+        for (int a = 0, N = getChildCount(); a < N; a++) {
+            final View child = getChildAt(a);
+            if (!isViewVisible(child)) {
+                tabsTextWidthWithMargin[a] = 0;
+                continue;
+            }
+            final float w;
+            if (child instanceof GlassTabView && ((GlassTabView) child).isFloatingTab()) {
+                w = ((GlassTabView) child).getFloatingWidth(tabsTextWidth[a]);
+            } else {
+                w = Math.max(dp(56), tabsTextWidth[a] + dp(16));
+            }
+            tabsTextWidthWithMargin[a] = w;
+            total += w;
+        }
+
+        final float scale = total > maxTotalWidthForTabs && total > 0 ? maxTotalWidthForTabs / total : 1f;
+
+        int l = 0;
+        for (int a = 0, N = getChildCount(); a < N; a++) {
+            if (!isViewVisible(getChildAt(a))) {
+                tabsWidth[a] = 0;
+                continue;
+            }
+            tabsWidth[a] = Math.round(tabsTextWidthWithMargin[a] * scale);
+            tabsLeftPos[a] = l;
+            l += tabsWidth[a];
+        }
+        setMeasuredDimension(l + getPaddingLeft() + getPaddingRight(), height);
+        for (int a = 0, N = getChildCount(); a < N; a++) {
+            getChildAt(a).measure(
+                MeasureSpec.makeMeasureSpec(tabsWidth[a], MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(tabHeight, MeasureSpec.EXACTLY));
+        }
+
+        calculateTotalSizesAfterMeasure();
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (MainTabsUiHelper.isFloatingDock()) {
+            measureFloating(widthMeasureSpec, heightMeasureSpec);
+            return;
+        }
+
         int width = MeasureSpec.getSize(widthMeasureSpec);
         final int height = MeasureSpec.getSize(heightMeasureSpec);
         final int tabHeight = height - getPaddingTop() - getPaddingBottom();
