@@ -117,13 +117,13 @@
         android:restoreAnyVersion="true"
         android:backupAgent=".BackupAgent"
         android:hardwareAccelerated="true"
-        android:icon="@mipmap/ic_launcher_exteraless"
+        android:icon="@mipmap/ic_launcher_materialless"
         android:label="@string/NagramX"
         android:largeHeap="true"
         android:theme="@style/Theme.TMessages.Start"
         android:manageSpaceActivity="org.telegram.ui.ExternalActionActivity"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:roundIcon="@mipmap/ic_launcher_exteraless_round"
+        android:roundIcon="@mipmap/ic_launcher_materialless_round"
         android:supportsRtl="false"
         android:requestLegacyExternalStorage="true"
         android:hasFragileUserData="true"
@@ -143,8 +143,8 @@
             android:enabled="true"
             android:name="org.telegram.messenger.ExteralessIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/ic_launcher_exteraless"
-            android:roundIcon="@mipmap/ic_launcher_exteraless_round"
+            android:icon="@mipmap/ic_launcher_materialless"
+            android:roundIcon="@mipmap/ic_launcher_materialless_round"
             android:exported="true">
 
             <intent-filter>
