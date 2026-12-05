@@ -260,7 +260,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         TextureView textureView = new TextureView(context);
         frameLayout2.addView(textureView, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
 
-        spinningLogo = new SpinningLogoView(context);
+        spinningLogo = new SpinningLogoView(context, 4000);
         frameLayout2.addView(spinningLogo, LayoutHelper.createFrame(ICON_HEIGHT_DP, ICON_HEIGHT_DP, Gravity.CENTER));
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override

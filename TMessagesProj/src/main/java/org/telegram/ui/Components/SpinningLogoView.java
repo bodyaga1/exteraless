@@ -8,37 +8,89 @@ import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 
+import app.exteraless.appicons.AppIcons;
+
 import org.telegram.messenger.R;
+import org.telegram.ui.LauncherIconController.LauncherIcon;
 
 /**
- * Логотип materialless: тёмный круг, бежевая печенька и тёмный самолётик.
- * Печенька вращается без остановки, самолётик остаётся на месте.
+ * Логотип приложения: тёмный круг, печенька и значок по центру.
+ * Печенька вращается без остановки, значок остаётся на месте.
+ * Рисунок зависит от выбранной иконки приложения.
  */
 public class SpinningLogoView extends View {
 
     public static final int BACKGROUND_COLOR = 0xFF1B1A16;
-    private static final long ROTATION_PERIOD_MS = 6000;
+
+    /** Слои логотипа для одной иконки приложения. */
+    public static final class LogoSet {
+        public final int cookie;
+        public final int glyph;
+        public final int about;
+        public final int background;
+
+        LogoSet(int cookie, int glyph, int about, int background) {
+            this.cookie = cookie;
+            this.glyph = glyph;
+            this.about = about;
+            this.background = background;
+        }
+    }
+
+    private static final LogoSet MATERIALLESS = new LogoSet(R.drawable.ml_materialless_cookie, R.drawable.ml_materialless_glyph, R.drawable.ml_materialless_about, 0xFF1B1A16);
+    private static final LogoSet EXTERAGRAM = new LogoSet(R.drawable.ml_exteragram_cookie, R.drawable.ml_exteragram_glyph, R.drawable.ml_exteragram_about, 0xFF1C1B16);
+    private static final LogoSet EXTERALESS_OLD = new LogoSet(R.drawable.ml_exteraless_old_cookie, R.drawable.ml_exteraless_old_glyph, R.drawable.ml_exteraless_old_about, 0xFF161511);
+    private static final LogoSet AYUGRAM = new LogoSet(R.drawable.ml_ayugram_cookie, R.drawable.ml_ayugram_glyph, R.drawable.ml_ayugram_about, 0xFF171611);
+    private static final LogoSet CHERRYGRAM = new LogoSet(R.drawable.ml_cherrygram_cookie, R.drawable.ml_cherrygram_glyph, R.drawable.ml_cherrygram_about, 0xFF171611);
+
+    /** Набор слоёв для иконки, которая сейчас выбрана у приложения. */
+    public static LogoSet currentSet() {
+        try {
+            LauncherIcon icon = AppIcons.current();
+            switch (icon) {
+                case EXTERAGRAM:
+                    return EXTERAGRAM;
+                case EXTERALESS_OLD:
+                    return EXTERALESS_OLD;
+                case AYUGRAM:
+                    return AYUGRAM;
+                case CHERRYGRAM:
+                    return CHERRYGRAM;
+                default:
+                    return MATERIALLESS;
+            }
+        } catch (Throwable ignore) {
+            return MATERIALLESS;
+        }
+    }
 
     private final Paint circlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Drawable cookie;
-    private final Drawable plane;
+    private final Drawable glyph;
+    private final long periodMs;
     private ValueAnimator animator;
     private float angle;
 
-    public SpinningLogoView(Context context) {
+    public SpinningLogoView(Context context, long periodMs) {
         super(context);
-        circlePaint.setColor(BACKGROUND_COLOR);
-        cookie = context.getResources().getDrawable(R.drawable.materialless_logo_cookie).mutate();
-        plane = context.getResources().getDrawable(R.drawable.materialless_logo_plane).mutate();
+        this.periodMs = periodMs;
+        LogoSet set = currentSet();
+        circlePaint.setColor(set.background);
+        cookie = context.getResources().getDrawable(set.cookie).mutate();
+        glyph = context.getResources().getDrawable(set.glyph).mutate();
         cookie.setFilterBitmap(true);
-        plane.setFilterBitmap(true);
+        glyph.setFilterBitmap(true);
+    }
+
+    public static int currentBackground() {
+        return currentSet().background;
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         cookie.setBounds(0, 0, w, h);
-        plane.setBounds(0, 0, w, h);
+        glyph.setBounds(0, 0, w, h);
     }
 
     @Override
@@ -49,7 +101,7 @@ public class SpinningLogoView extends View {
         canvas.rotate(angle, cx, cy);
         cookie.draw(canvas);
         canvas.restore();
-        plane.draw(canvas);
+        glyph.draw(canvas);
     }
 
     private void start() {
@@ -57,7 +109,7 @@ public class SpinningLogoView extends View {
             return;
         }
         animator = ValueAnimator.ofFloat(angle, angle + 360f);
-        animator.setDuration(ROTATION_PERIOD_MS);
+        animator.setDuration(periodMs);
         animator.setInterpolator(new LinearInterpolator());
         animator.setRepeatCount(ValueAnimator.INFINITE);
         animator.addUpdateListener(a -> {

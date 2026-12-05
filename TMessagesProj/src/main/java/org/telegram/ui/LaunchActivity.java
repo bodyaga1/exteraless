@@ -1214,7 +1214,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private static boolean startSplashShown;
-    private static final long START_SPLASH_MIN_MS = 800;
+    private static final long START_SPLASH_MIN_MS = 1400;
 
     /** Заставка при запуске: логотип materialless, печенька вращается, пока приложение грузится. */
     private void showStartSplash() {
@@ -1222,9 +1222,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return;
         }
         final FrameLayout splash = new FrameLayout(this);
-        splash.setBackgroundColor(SpinningLogoView.BACKGROUND_COLOR);
+        splash.setBackgroundColor(SpinningLogoView.currentBackground());
         splash.setClickable(true);
-        splash.addView(new SpinningLogoView(this), LayoutHelper.createFrame(120, 120, Gravity.CENTER));
+        splash.addView(new SpinningLogoView(this, 1500), LayoutHelper.createFrame(150, 150, Gravity.CENTER));
         frameLayout.addView(splash, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         AndroidUtilities.runOnUIThread(() -> splash.animate()
                 .alpha(0f)
