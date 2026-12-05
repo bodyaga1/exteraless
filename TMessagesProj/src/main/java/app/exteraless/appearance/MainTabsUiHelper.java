@@ -65,11 +65,23 @@ public final class MainTabsUiHelper {
 
     /** M3 — 64dp, иначе высота из MainTabsHelper. */
     public static int getTabsViewHeightDp() {
+        if (isFloatingDock()) {
+            return Math.max(MainTabsHelper.getMainTabsHeightWithMargins(), getFloatingDockOccupiedDp());
+        }
         return isMaterial3NavigationBar() ? 64 : MainTabsHelper.getMainTabsHeightWithMargins();
+    }
+
+    /** Сколько dp от низа занимает док Floating Dock: высота капсулы + подъём над низом + зазор. */
+    public static int getFloatingDockOccupiedDp() {
+        final int stock = MainTabsHelper.getMainTabsHeightWithMargins();
+        return FloatingDockConfig.heightDp(stock) + FloatingDockConfig.num("bottom_offset") + 4;
     }
 
     /** M3 — dp(64) плюс системный отступ снизу, иначе высота из MainTabsHelper. */
     public static int getTabsViewHeight(int bottomInset) {
+        if (isFloatingDock()) {
+            return AndroidUtilities.dp(getTabsViewHeightDp());
+        }
         return isMaterial3NavigationBar()
                 ? AndroidUtilities.dp(64) + bottomInset
                 : AndroidUtilities.dp(MainTabsHelper.getMainTabsHeightWithMargins());
@@ -104,6 +116,9 @@ public final class MainTabsUiHelper {
 
     /** Сдвиг кнопки «написать» над панелью: в M3 всегда 64. */
     public static int getTabsFabOffsetDp() {
+        if (isFloatingDock()) {
+            return getFloatingDockOccupiedDp() - 4;
+        }
         return isMaterial3NavigationBar() ? 64 : MainTabsHelper.getMainTabsHeight() + MainTabsHelper.getMainTabsMargin();
     }
 
