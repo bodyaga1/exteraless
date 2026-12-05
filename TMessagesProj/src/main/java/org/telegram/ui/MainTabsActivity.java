@@ -41,6 +41,7 @@ import androidx.core.math.MathUtils;
 import androidx.core.view.WindowInsetsCompat;
 
 import app.exteraless.appearance.AppearanceConfig;
+import app.exteraless.appearance.FloatingDockView;
 import app.exteraless.appearance.MainTabsUiHelper;
 import app.exteraless.feed.FeedController;
 import app.exteraless.feed.ui.FeedActivity;
@@ -182,6 +183,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private UpdateLayoutWrapper updateLayoutWrapper;
     private app.exteraless.player.PlayerMiniView miniPlayer;
     private FrameLayout tabsViewWrapper;
+    /** Floating Dock: штатная панель прячется в невидимый держатель, вместо неё рисуется капсула. */
+    private FrameLayout stockHolder;
+    private FloatingDockView dockView;
+    private boolean dockCallsVisible;
     private MainTabsLayout tabsView;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
@@ -511,7 +516,23 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewWrapper.setOnClickListener(v -> {});
         // В M3 панель во всю ширину,
         // высота досчитывается вместе с нижним системным отступом в applyTabsBottomInset
-        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(MainTabsUiHelper.getTabsViewWidth(), MainTabsUiHelper.getTabsViewHeightDp(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        if (MainTabsUiHelper.isFloatingDock()) {
+            // Штатный MainTabsLayout остаётся источником состояния (выбор, счётчики, клики),
+            // но не рисуется и не принимает касания; видимая панель — FloatingDockView.
+            stockHolder = new FrameLayout(context) {
+                @Override
+                public boolean dispatchTouchEvent(MotionEvent ev) {
+                    return false;
+                }
+            };
+            stockHolder.setVisibility(View.INVISIBLE);
+            stockHolder.addView(tabsView, LayoutHelper.createFrame(MainTabsUiHelper.getTabsViewWidth(), MainTabsUiHelper.getTabsViewHeightDp(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+            tabsViewWrapper.addView(stockHolder, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+            dockView = new FloatingDockView(context, createDockHost(), resourceProvider);
+            tabsViewWrapper.addView(dockView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        } else {
+            tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(MainTabsUiHelper.getTabsViewWidth(), MainTabsUiHelper.getTabsViewHeightDp(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        }
         tabsViewWrapper.setClipToPadding(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
@@ -539,6 +560,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabs[INDEX_CHATS].setCounter(unreadCountFmt, false, animated);
         } else {
             tabs[INDEX_CHATS].setCounter(null, false, animated);
+        }
+        if (dockView != null) {
+            dockView.onStockChanged();
         }
 
         if (tabs[INDEX_FEED] == null || !isFeedTabEnabled()) {
@@ -1053,6 +1077,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
         }
+        if (dockView != null) {
+            dockView.onStockChanged();
+        }
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
@@ -1414,6 +1441,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void checkUi_callTabVisible(boolean callTabsVisible, boolean animated) {
+        dockCallsVisible = callTabsVisible;
+        if (dockView != null) {
+            dockView.onStockChanged();
+        }
         if (tabsView != null) {
             tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callTabsVisible, animated);
             tabsView.setViewVisible(tabs[INDEX_CALLS], callTabsVisible, animated);
@@ -1422,6 +1453,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void checkUi_contactsOrFeedTabVisible(boolean animated) {
+        if (dockView != null) {
+            dockView.onStockChanged();
+        }
         if (tabsView != null) {
             final boolean feedTabVisible = isFeedTabEnabled();
             tabsView.setViewVisible(tabs[INDEX_FEED], feedTabVisible, animated);
@@ -1750,11 +1784,137 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         options.setScrimViewBackground(bg);
     }
 
+    // ---------------------------------------------------------------- Floating Dock
+
+    private static final String[] DOCK_KEYS = new String[6];
+
+    static {
+        DOCK_KEYS[INDEX_CHATS] = "chats";
+        DOCK_KEYS[INDEX_CONTACTS] = "contacts";
+        DOCK_KEYS[INDEX_SETTINGS] = "settings";
+        DOCK_KEYS[INDEX_CALLS] = "calls";
+        DOCK_KEYS[INDEX_PROFILE] = "profile";
+        DOCK_KEYS[INDEX_FEED] = "feed";
+    }
+
+    private int dockIndex(String key) {
+        for (int i = 0; i < DOCK_KEYS.length; i++) {
+            if (DOCK_KEYS[i].equals(key)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Показана ли штатная вкладка (те же условия, что в checkUi_*TabVisible). */
+    private boolean isDockTabVisible(int index) {
+        switch (index) {
+            case INDEX_CHATS:
+                return true;
+            case INDEX_CONTACTS:
+                return !isFeedTabEnabled() && !MainTabsHelper.isContactsTabHidden();
+            case INDEX_FEED:
+                return isFeedTabEnabled();
+            case INDEX_SETTINGS:
+                return !dockCallsVisible;
+            case INDEX_CALLS:
+                return dockCallsVisible;
+            case INDEX_PROFILE:
+                return !MainTabsHelper.isProfileTabHidden();
+            default:
+                return false;
+        }
+    }
+
+    private FloatingDockView.Host createDockHost() {
+        return new FloatingDockView.Host() {
+            @Override
+            public View getStockView() {
+                return tabsView;
+            }
+
+            @Override
+            public int getCurrentAccount() {
+                return currentAccount;
+            }
+
+            @Override
+            public boolean hasStockTab(String key) {
+                final int index = dockIndex(key);
+                return index >= 0 && tabs != null && tabs[index] != null && isDockTabVisible(index);
+            }
+
+            @Override
+            public String getSelectedStockKey() {
+                if (tabs == null) {
+                    return null;
+                }
+                String found = null;
+                for (int i = 0; i < tabs.length; i++) {
+                    if (tabs[i] == null || !isDockTabVisible(i) || !tabs[i].isTabSelected()) {
+                        continue;
+                    }
+                    if (found != null) {
+                        return null;
+                    }
+                    found = DOCK_KEYS[i];
+                }
+                return found;
+            }
+
+            @Override
+            public boolean clickStockTab(String key) {
+                final int index = dockIndex(key);
+                return index >= 0 && tabs != null && tabs[index] != null && tabs[index].performClick();
+            }
+
+            @Override
+            public boolean nativeLongClick(String key, View anchor) {
+                final int index = dockIndex(key);
+                return index >= 0 && processLongClick(anchor, index);
+            }
+
+            @Override
+            public CharSequence getStockCounter(String key) {
+                final int index = dockIndex(key);
+                return index >= 0 && tabs != null && tabs[index] != null ? tabs[index].getCounterText() : null;
+            }
+
+            @Override
+            public void openFolder(int folderId) {
+                MainTabsActivity.this.openFolder(folderId);
+            }
+
+            @Override
+            public DialogsActivity getDialogsActivity() {
+                return MainTabsActivity.this.getDialogsActivity();
+            }
+
+            @Override
+            public BaseFragment getFragment() {
+                return MainTabsActivity.this;
+            }
+
+            @Override
+            public int getStockWidthDp() {
+                return MainTabsUiHelper.getTabsViewWidth();
+            }
+
+            @Override
+            public int getStockHeightDp() {
+                return MainTabsHelper.getMainTabsHeightWithMargins();
+            }
+        };
+    }
+
     @Override
     public void onThemeColorsChanged() {
         try {
             super.onThemeColorsChanged();
             blur3_updateColors();
+            if (dockView != null) {
+                dockView.onThemeChanged();
+            }
         } catch (Exception e) {
             FileLog.e(e);
         }
