@@ -307,7 +307,15 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     private Drawable premiumStarDrawable;
 
+    private String counterTextValue;
+
+    /** Текст счётчика вкладки (для дока Floating Dock). */
+    public String getCounterText() {
+        return counterTextValue;
+    }
+
     public void setCounter(String text, boolean isError, boolean animated) {
+        counterTextValue = text;
         counter.setText(text, animated);
         isHasCounterAnimator.setValue(!TextUtils.isEmpty(text), animated);
         isHasCounterErrorAnimator.setValue(isError, animated);
