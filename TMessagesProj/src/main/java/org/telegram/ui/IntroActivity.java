@@ -82,6 +82,7 @@ import org.telegram.ui.Components.BottomPagesView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RLottieImageView;
+import org.telegram.ui.Components.SpinningLogoView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SimpleThemeDescription;
 import org.telegram.ui.Components.voip.CellFlickerDrawable;
@@ -121,6 +122,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private boolean justCreated = false;
     private boolean startPressed = false;
     private Drawable logoDrawable;
+    private SpinningLogoView spinningLogo;
     private CharSequence[] titles;
     private String[] messages;
     private int currentViewPagerPage;
@@ -257,6 +259,9 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
         TextureView textureView = new TextureView(context);
         frameLayout2.addView(textureView, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
+
+        spinningLogo = new SpinningLogoView(context);
+        frameLayout2.addView(spinningLogo, LayoutHelper.createFrame(ICON_HEIGHT_DP, ICON_HEIGHT_DP, Gravity.CENTER));
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
             public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
@@ -309,6 +314,11 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             @Override
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
                 bottomPages.setPageOffset(position, positionOffset);
+                if (spinningLogo != null) {
+                    float logoAlpha = Math.max(0f, Math.min(1f, 1f - (position + positionOffset) * 2.5f));
+                    spinningLogo.setAlpha(logoAlpha);
+                    spinningLogo.setVisibility(logoAlpha <= 0f ? View.INVISIBLE : View.VISIBLE);
+                }
 
                 float width = viewPager.getMeasuredWidth();
                 if (width == 0) {
@@ -882,7 +892,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_private_door, 19);
             loadTexture(R.drawable.intro_private_screw, 20);
             loadTexture(blankProvider, 21);
-            loadTexture(appIconProvider, 22);
+            loadTexture(blankProvider, 22);
             loadTexture(telegramMaskProvider, 23);
 
             updateTelegramTextures();

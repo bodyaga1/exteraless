@@ -179,6 +179,7 @@ import org.telegram.ui.ActionBar.ThemeColors;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Cells.LanguageCell;
 import org.telegram.utils.twidget.WidgetMedia;
+import org.telegram.ui.Components.SpinningLogoView;
 import org.telegram.ui.Components.ActivityWindowEmptyBackgroundDrawable;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
@@ -506,6 +507,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipToPadding(false);
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
+        if (savedInstanceState == null && !startSplashShown) {
+            startSplashShown = true;
+            frameLayout.post(this::showStartSplash);
+        }
         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
         PipCoordinator.getInstance().onActivityCreate(this, createActivityVisibilityController(false));
 
@@ -1206,6 +1211,30 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     public void removeOnUserLeaveHintListener(Runnable callback) {
         onUserLeaveHintListeners.remove(callback);
+    }
+
+    private static boolean startSplashShown;
+    private static final long START_SPLASH_MIN_MS = 800;
+
+    /** Заставка при запуске: логотип materialless, печенька вращается, пока приложение грузится. */
+    private void showStartSplash() {
+        if (frameLayout == null) {
+            return;
+        }
+        final FrameLayout splash = new FrameLayout(this);
+        splash.setBackgroundColor(SpinningLogoView.BACKGROUND_COLOR);
+        splash.setClickable(true);
+        splash.addView(new SpinningLogoView(this), LayoutHelper.createFrame(120, 120, Gravity.CENTER));
+        frameLayout.addView(splash, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        AndroidUtilities.runOnUIThread(() -> splash.animate()
+                .alpha(0f)
+                .setDuration(250)
+                .withEndAction(() -> {
+                    if (splash.getParent() instanceof ViewGroup) {
+                        ((ViewGroup) splash.getParent()).removeView(splash);
+                    }
+                })
+                .start(), START_SPLASH_MIN_MS);
     }
 
     private BaseFragment getClientNotActivatedFragment() {
